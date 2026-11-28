@@ -1,0 +1,49 @@
+WALKTHROUGH VIDEO URL: https://[fill-in-after-recording]
+
+--- DEMO OUTLINE (3–5 minutes) ---
+
+0:00 – 0:20  Introduction
+  - App name: Ajaia Docs
+  - Stack: Next.js 16, Supabase, Tailwind CSS, Vitest
+  - Open the app at localhost:3000 (or the Vercel URL)
+
+0:20 – 0:50  Demo User Switcher
+  - Show Alice logged in by default (top-right switcher)
+  - Switch to Bob, then back to Alice
+  - Explain: identity is the X-User-Id header, persisted in localStorage
+
+0:50 – 1:30  Create & Edit a Document
+  - Click "+ New Doc" → "Untitled Document" appears in sidebar
+  - Click the title to rename it inline (owner-only)
+  - Type content in the editor canvas
+  - Demonstrate formatting toolbar: bold, italic, H1/H2, bullet list
+  - Watch the "Saving..." → "Saved" status update (debounced autosave)
+  - Click manual "Save" button
+
+1:30 – 2:00  File Upload
+  - Click "↑ Upload" in the top bar
+  - Upload a .docx (or .md / .txt) file
+  - Show the new document appears in the sidebar with the "imported" badge
+  - Open it — content is already parsed and rendered as rich HTML
+
+2:00 – 2:40  Sharing & Permissions
+  - Open the Share modal on Alice's document
+  - Share with Bob as "Editor", Carol as "Viewer"
+  - Switch to Bob → see "Shared With Me" section → open document
+    → toolbar is active, can edit content, cannot rename
+  - Switch to Carol → open same document
+    → brick-red "Read-only" banner, toolbar disabled
+
+2:40 – 3:00  Export & Cleanup
+  - Click "Export .md" → download the document as Markdown
+  - Show the downloaded file content in a text editor
+  - (Optional) Delete the document as Alice
+
+3:00 – 3:20  Tests & Build
+  - Run: npm test → show all tests passing
+  - Run: npm run build → show successful production build
+
+3:20 – end  Wrap-up
+  - Mention: permission enforcement is fully on the backend (API routes)
+  - Mention: sanitize-html strips XSS on every write and file upload
+  - Point to README.md, ARCHITECTURE.md, AI_WORKFLOW.md
