@@ -6,7 +6,7 @@ A lightweight, production-clean **collaborative document editor** built for the 
 
 ## Overview
 
-Ajaia Docs is a Google Docs–inspired web app supporting rich-text editing, file imports, and per-document sharing with granular permissions (Owner / Editor / Viewer). It is built on **Next.js 15 App Router**, persists data in **Supabase Postgres**, and is deployable to **Vercel** in a single step.
+Ajaia Docs is a Google Docs–inspired web app supporting rich-text editing, file imports, and per-document sharing with granular permissions (Owner / Editor / Viewer). It is built on **Next.js 16 App Router**, persists data in **Supabase Postgres**, and is deployed on **Vercel**.
 
 ---
 
@@ -17,7 +17,7 @@ Ajaia Docs is a Google Docs–inspired web app supporting rich-text editing, fil
 | Framework | Next.js 16 (App Router, TypeScript) |
 | Styling | Tailwind CSS 4 |
 | Database | Supabase Postgres (`@supabase/supabase-js`, server-side only) |
-| File parsing | `mammoth` (`.docx`), `marked` (`.md`), plain-text built-in |
+| File Parsing | `mammoth` (`.docx`), `marked` (`.md`), plain-text built-in |
 | Sanitization | `sanitize-html` (server-side, strips `<script>`, `<iframe>`, event attrs) |
 | Testing | Vitest |
 | Deployment | Vercel + Supabase |
@@ -44,7 +44,7 @@ Switch between accounts using the **Demo User** switcher in the top-right corner
 | Markdown | `.md` | Parsed to HTML via `marked` |
 | Word Document | `.docx` | Converted via `mammoth` |
 
-**Max file size:** 2 MB. Files larger than 2 MB or of an unsupported type will receive a `400` validation error.
+**Max file size:** 2 MB. Files larger than 2 MB or of an unsupported type return a `400` validation error.
 
 ---
 
@@ -60,29 +60,19 @@ Switch between accounts using the **Demo User** switcher in the top-right corner
 ```bash
 git clone <your-repo-url>
 cd ajaia-docs
-npm install
-```
+npm install --legacy-peer-deps
+3. Environment Variables
+Create a .env.local file in the project root and add your Supabase credentials:
 
-### 3. Environment Variables
-
-Copy `.env.example` to `.env.local` and fill in your Supabase credentials:
-
-```bash
-cp .env.example .env.local
-```
-
-```env
-SUPABASE_URL=https://your-project.supabase.co
+Code snippet
+SUPABASE_URL=[https://your-project.supabase.co](https://your-project.supabase.co)
 SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
-```
+⚠️ Use your Secret / Service Role Key (not the publishable/anon key) and base Project URL (without /rest/v1/). It is used exclusively in server-side API routes and never exposed to the browser.
 
-> ⚠️ Use the **Service Role Key** (not the anon key) — it is used exclusively in server-side API routes and never exposed to the browser.
+4. Apply the Database Schema
+Run the following SQL in your Supabase → SQL Editor:
 
-### 4. Apply the Database Schema
-
-Run the following SQL in your Supabase SQL editor:
-
-```sql
+SQL
 -- Users table
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
@@ -118,53 +108,65 @@ INSERT INTO users (id, name, email, role_title) VALUES
   ('u_bob',   'Bob',    'bob@ajaia.dev',    'Software Engineer'),
   ('u_carol', 'Carol',  'carol@ajaia.dev',  'Designer')
 ON CONFLICT (id) DO NOTHING;
-```
 
-### 5. Run Development Server
+-- Ensure API roles can access tables
+ALTER TABLE users DISABLE ROW LEVEL SECURITY;
+ALTER TABLE documents DISABLE ROW LEVEL SECURITY;
+ALTER TABLE document_shares DISABLE ROW LEVEL SECURITY;
 
-```bash
+GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+GRANT ALL ON ALL TABLES IN SCHEMA public TO anon, authenticated, service_role;
+GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated, service_role;
+5. Run Development Server
+Bash
 npm run dev
-```
+Open http://localhost:3000.
 
-Open [http://localhost:3000](http://localhost:3000).
-
----
-
-## Running Tests
-
-```bash
+Running Tests
+Bash
 npm test
-```
-
 Tests cover:
-- HTML sanitization (XSS stripping)
-- File upload validation (size, type)
-- File conversion (.txt, .md)
-- HTML → Markdown export
-- Permission rules (Owner / Editor / Viewer / None)
 
----
+HTML sanitization (XSS stripping)
 
-## Vercel Deployment
+File upload validation (size, type)
 
-1. Push your code to a GitHub/GitLab repository.
-2. Import the project in [Vercel](https://vercel.com/new).
-3. Add environment variables in Vercel project settings:
-   - `SUPABASE_URL`
-   - `SUPABASE_SERVICE_ROLE_KEY`
-4. Deploy — Vercel auto-detects Next.js and runs `npm run build`.
+File conversion (.txt, .md, .docx)
 
----
+HTML → Markdown export
 
-## Features
+Permission rules (Owner / Editor / Viewer / None, including shared-doc ownership isolation)
 
-- ✅ Rich-text editing with `contenteditable` canvas (Bold, Italic, Underline, H1/H2/H3, Lists, Clear Formatting)
-- ✅ Debounced autosave (800ms) + manual Save button + live status indicator
-- ✅ Inline title rename (owner only)
-- ✅ File upload: `.txt`, `.md`, `.docx` (max 2 MB) → sanitized HTML document
-- ✅ Export current document as `.md`
-- ✅ Sidebar: **My Documents** + **Shared With Me** sections
-- ✅ Share modal: grant Editor/Viewer access, revoke access
-- ✅ Backend permission enforcement: 403 for no-access, 403 on PATCH for Viewer, 403 on rename/delete for Editor
-- ✅ Viewer read-only banner + disabled toolbar
-- ✅ Demo user switcher (Alice / Bob / Carol) persisted in localStorage
+Vercel Deployment
+Push your code to a GitHub repository.
+
+Import the project in Vercel.
+
+Add environment variables in Vercel → Project Settings → Environment Variables:
+
+SUPABASE_URL
+
+SUPABASE_SERVICE_ROLE_KEY
+
+Deploy — Vercel auto-detects Next.js and runs npm run build (using .npmrc with legacy-peer-deps=true).
+
+Features
+Rich-text editing with contenteditable canvas (Bold, Italic, Underline, H1/H2/H3, Bulleted/Numbered Lists, Clear Formatting)
+
+Debounced autosave (800ms) + manual Save button + live status indicator
+
+Inline title rename (owner only)
+
+File upload: .txt, .md, .docx (max 2 MB) → sanitized HTML document
+
+Export current document as .md
+
+Sidebar visibly separating My Documents and Shared With Me
+
+Share modal: grant access, update roles inline (Editor ↔ Viewer), and revoke access
+
+Backend permission enforcement: 403 for no-access, 403 on PATCH for Viewer, 403 on rename/delete for non-owners
+
+Viewer read-only banner + disabled toolbar
+
+Demo user switcher (Alice / Bob / Carol) persisted in localStorage

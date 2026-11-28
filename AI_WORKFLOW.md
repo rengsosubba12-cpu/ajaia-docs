@@ -1,62 +1,37 @@
-# AI Workflow — Ajaia Docs
+# AI-Native Workflow Note — Ajaia Docs
 
-## Tools Used
-
-- **Claude Sonnet / Opus (Antigravity)** — Primary agent for code generation, file creation, debugging TypeScript errors, and documentation writing.
-- **Antigravity IDE** — Orchestration environment: parallel subagent file writes, shell commands (`npm install`, `tsc --noEmit`, `npm run build`, `npm test`), and iterative error fixing.
-
----
-
-## Where AI Sped Up Work
-
-| Task | Manual estimate | With AI |
-|------|-----------------|---------|
-| Scaffolding 5 API routes with consistent error handling | ~2 hrs | ~5 min |
-| Writing 5 test files covering 40+ assertions | ~1.5 hrs | ~3 min |
-| Generating ARCHITECTURE.md / README.md / SUBMISSION.md | ~1 hr | ~2 min |
-| Initial `contenteditable` toolbar with format-state detection | ~1 hr | ~8 min |
-| `sanitize-html` allowlist config | ~20 min | ~2 min |
-
-The biggest speedup came from **parallel file generation** — the agent wrote API routes, UI components, lib utilities, test files, and documentation simultaneously across multiple tool calls rather than sequentially.
+## 1. AI Tools Used
+- **Antigravity IDE (Claude Sonnet / Opus)**: Primary coding agent for scaffolding the Next.js App Router structure, Supabase API routes, React components, Vitest suites, and documentation.
+- **Gemini**: Used as a thought partner for scope/tradeoff planning, Supabase Postgres schema design, Vercel deployment troubleshooting, and crafting structured implementation prompts.
 
 ---
 
-## AI-Generated Choices That Were Kept
-
-- **`sanitize-html` allowlist** — The agent correctly identified which tags (h1–h6, p, ul, ol, li, strong, em, a, img, etc.) are safe and which (script, iframe, style, form) must be stripped. The allowlist was verified against the OWASP XSS cheat sheet and kept as-is.
-- **Debounced autosave at 800ms** — Agent chose 800ms as a balanced delay (not too aggressive, not too slow). This was kept without change.
-- **`useRef` with explicit `undefined` initial value** — When React 19 strict TypeScript flagged `useRef<T>()` as requiring an argument, the agent self-corrected by reading the error output and re-running `tsc --noEmit`.
-
----
-
-## AI-Generated Choices That Were Changed or Rejected
-
-| Generated Choice | Problem | What Was Done Instead |
-|---|---|---|
-| Used `LayoutProps<"/">` from Next.js | Type not exported in Next.js 16 App Router | Changed to `{ children: React.ReactNode }` |
-| Initial `useRef<T>()` calls without initial value | TypeScript strict-mode error in React 19 | Added `undefined` as explicit initial value |
-| `npm install vitest` without flags | Peer-dependency conflict with `@types/node@^20` vs vitest's requirement for `^22` | Added `--legacy-peer-deps` flag |
-| Skipping explicit `import React from 'react'` | Not needed in React 17+ JSX transform — this was correct, kept | No change needed |
+## 2. Where AI Materially Sped Up Work
+- **Full-Stack Scaffolding**: Generated the 5 API route handlers, Supabase client, HTML sanitizer, and `mammoth` `.docx` parser in minutes rather than ~2 hours of boilerplate.
+- **Automated Test Suite**: Rapidly scaffolded 61 unit/integration tests across 5 Vitest files covering sanitization, file parsing, and Owner/Editor/Viewer permission rules.
+- **UI & Rich-Text Wiring**: Built the initial `contenteditable` formatting toolbar, active state detection, and debounced autosave (800ms) quickly so I could spend time testing real user flows.
 
 ---
 
-## How Correctness and UX Were Verified
+## 3. What AI-Generated Output I Changed, Caught, or Rejected
+AI was strong on happy-path boilerplate, but manual testing and deployment caught several real issues I had to override or direct fixes for:
 
-1. **TypeScript** — `npx tsc --noEmit` run after each batch of file writes; errors were read and fixed before moving on.
-2. **Tests** — `npm test` run with Vitest after all test files were written; failures fixed immediately.
-3. **Build** — `npm run build` run at the end to confirm zero build errors and successful static analysis by the Next.js compiler.
-4. **Permission Logic Review** — Each API route was manually traced: GET checks `getDocumentPermission`, PATCH checks viewer/owner distinction, DELETE checks owner-only, share routes check owner-only. The logic was compared against the spec line by line.
-5. **Sanitization Review** — The `sanitize-html` allowlist was checked: `<script>`, `<iframe>`, `onclick`, `onerror`, `javascript:` hrefs are all stripped. This was verified in the `tests/sanitize.test.ts` suite.
-
-- **Manual UX Testing** — Manual testing caught stale editor state after document deletion and missing inline role switching in `ShareModal`, which were fixed before deployment.
+1. **Uploaded Document Ownership & Sidebar Bug (Critical Catch)**:
+   - *What happened*: When Carol uploaded a file and shared it with Alice as an `editor`, the document appeared in **both** Alice's *My Documents* and *Shared With Me* lists.
+   - *Fix*: Directed a strict audit across `POST /api/documents/upload`, `GET /api/documents`, and `Sidebar.tsx` so ownership is strictly tied to `owner_id === currentUserId`, and added an automated regression test for this exact flow.
+2. **Stale Editor State After Deletion + Missing Home Navigation**:
+   - *What happened*: Deleting an open document removed it from the sidebar, but left the deleted document visible in the main editor.
+   - *Fix*: Cleared `activeDoc` on delete to return to the Welcome screen and made the brand header clickable to return Home.
+3. **Share Modal Role-Upgrade Friction**:
+   - *What happened*: The AI initially rendered `Viewer`/`Editor` as static badges, forcing users to remove and re-add someone just to change their role.
+   - *Fix*: Replaced the static pill with an inline `<select>` dropdown (`Editor` / `Viewer`) that updates permissions in place.
+4. **Build, TypeScript & Deployment Fixes**:
+   - Rejected Next.js 16 `LayoutProps<"/">` in favor of `{ children: React.ReactNode }`, fixed React 19 strict `useRef<T>(undefined)` types, made `lib/supabase.ts` lazy so `next build` doesn't fail during static analysis, and added `.npmrc` (`legacy-peer-deps=true`) to resolve a `vitest` / `@types/node` peer conflict on Vercel.
+   - Diagnosed and fixed live Supabase integration issues (`SUPABASE_URL` base path without `/rest/v1/` and Postgres `GRANT` permissions for API roles).
 
 ---
 
-## Honest Assessment
-
-The AI was fast and accurate for boilerplate-heavy work (route handlers, test scaffolding, documentation). It required a human review loop for:
-- TypeScript version-specific edge cases (`LayoutProps`, `useRef` strict mode)
-- npm peer dependency resolution
-- Verifying permission logic matches the spec precisely (the spec is detailed and AI tends to implement the "happy path" first)
-
-The workflow was: **generate → type-check → fix → test → build**, not **generate and ship**.
+## 4. How I Verified Correctness, UX Quality, and Reliability
+1. **Type-Checking & Build**: Ran `npx tsc --noEmit` (zero errors) and `npm run build` after every major change.
+2. **Automated Tests**: Ran `npm test` (`vitest run`) — all tests passing across sanitization (`<script>`, `<iframe>`, `javascript:` hrefs), file upload validation (`.txt`, `.md`, `.docx`, 2 MB cap), and permission enforcement (`403` on unauthorized edits/renames).
+3. **End-to-End Manual Testing (Local + Live Vercel)**: Tested every flow in the browser across all 3 seeded accounts (`Alice`, `Bob`, `Carol`)—creating, formatting, refreshing (`F5`) for persistence, uploading files, sharing, and switching roles—both on `localhost:3000` and on the live Vercel deployment in an Incognito window.
